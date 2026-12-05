@@ -225,8 +225,18 @@ local function pagesParts(pages, s)
     return parts
 end
 
+--- The machine's name in labels: "Kobo" / "Kindle" (falls back to "device" elsewhere).
+local function deviceName()
+    if Device:isKobo() then
+        return _("Kobo")
+    elseif Device:isKindle() then
+        return _("Kindle")
+    end
+    return _("device")
+end
+
 local function sourceName(source)
-    return source == "kobo" and _("Kobo") or _("KOReader")
+    return source == "kobo" and deviceName() or _("KOReader")
 end
 
 local function loadDatetime()
@@ -914,7 +924,7 @@ end
 function Builder:readingSources(t)
     local lines = {}
     if (num(t.kobo_pages) or 0) > 0 or (num(t.kobo_s) or 0) >= 30 then
-        table.insert(lines, T(_("Kobo: %1 · %2"), T(_("%1 p."), int(t.kobo_pages)), durationText(t.kobo_s)))
+        table.insert(lines, T(_("%1: %2 · %3"), deviceName(), T(_("%1 p."), int(t.kobo_pages)), durationText(t.kobo_s)))
     end
     if (num(t.koreader_pages) or 0) > 0 or (num(t.koreader_s) or 0) >= 30 then
         table.insert(lines, T(_("KOReader: %1 · %2"), T(_("%1 p."), int(t.koreader_pages)), durationText(t.koreader_s)))
@@ -1191,7 +1201,7 @@ function Builder:study(w)
     local b = Block.new(w)
     local pal = self.pal
     local chip = self:px(LAYOUT.chip)
-    local title = self:text(_("Study on this Kobo"):upper(), LAYOUT.font_section, { bold = true })
+    local title = self:text(T(_("Study on this %1"), deviceName()):upper(), LAYOUT.font_section, { bold = true })
     local title_w = chip + self:px(5) + title:getSize().w
     local gap = self:px(LAYOUT.gutter) * 2
     local radius = self:px(LAYOUT.dot_radius)

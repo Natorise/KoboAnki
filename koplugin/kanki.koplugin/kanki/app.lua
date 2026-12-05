@@ -251,7 +251,7 @@ function App:onDeckListClose()
     local exit = self.autostarted and Settings:get("exit_when_autostarted")
     if exit and Sync:isActive() then
         UIManager:show(ConfirmBox:new{
-            text = _("A sync is still running. Exit anyway?\n\nThe sync will be stopped. Reviews already done are saved on this Kobo and will be uploaded next time."),
+            text = _("A sync is still running. Exit anyway?\n\nThe sync will be stopped. Reviews already done are saved on this device and will be uploaded next time."),
             ok_text = _("Exit"),
             ok_callback = function() self:exitToKobo() end,
         })
@@ -272,7 +272,7 @@ function App:showDeckListMenu()
     if self.autostarted then
         exit_row = {
             {
-                text = _("Exit to Kobo home"),
+                text = _("Exit to home screen"),
                 callback = function()
                     close()
                     if self.decklist then self.decklist:closeWidget() end
@@ -348,7 +348,7 @@ end
 
 function App:confirmLogout()
     UIManager:show(ConfirmBox:new{
-        text = _("Log out of AnkiWeb?\n\nThe collection stays on this Kobo; you'll need to log in again to sync."),
+        text = _("Log out of AnkiWeb?\n\nThe collection stays on this device; you'll need to log in again to sync."),
         ok_text = _("Log out"),
         ok_callback = function()
             Server:ensure(function(ok, err)
@@ -499,6 +499,7 @@ function App:settingsMenuItems()
         {
             text = _("Exit to Kobo when closing the deck list"),
             help_text = _("Only when KOReader was started from the Anki entry in the Kobo menu (launch.sh): closing the deck list then quits KOReader and returns to the Kobo home screen."),
+            enabled_func = function() return Device:isKobo() end,
             checked_func = function() return Settings:get("exit_when_autostarted") end,
             callback = function() Settings:toggle("exit_when_autostarted") end,
         },

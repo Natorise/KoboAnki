@@ -265,7 +265,7 @@ function SleepScreen.settingsMenuItems()
     return {
         {
             text = _("Show Anki & reading stats on the sleep screen"),
-            help_text = _("When the Kobo goes to sleep, show today's Anki reviews, study time and reading instead of KOReader's own sleep screen. KOReader's sleep screen options (lock, extra flashes, message) still apply. Turn this off to get KOReader's sleep screen back."),
+            help_text = _("When the device goes to sleep, show today's Anki reviews, study time and reading instead of KOReader's own sleep screen. KOReader's sleep screen options (lock, extra flashes, message) still apply. Turn this off to get KOReader's sleep screen back."),
             checked_func = function() return SleepScreen.isEnabled() end,
             callback = function() Settings:toggle("sleep_screen_stats") end,
         },
