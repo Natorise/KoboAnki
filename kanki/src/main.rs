@@ -402,6 +402,20 @@ fn route(app: &Arc<App>, method: &Method, path: &str, query: &str, body: &Value)
             e.undo()?;
             e.next(&opts)
         }),
+        (Method::Post, "/study-more") => {
+            let new = body.get("new").and_then(Value::as_i64).unwrap_or(0);
+            let review = body.get("review").and_then(Value::as_i64).unwrap_or(0);
+            if new <= 0 && review <= 0 {
+                return Err(ApiError::bad("new or review must be a positive amount"));
+            }
+            if new > 999 || review > 999 {
+                return Err(ApiError::bad("amount too large"));
+            }
+            with_engine(app, |e| {
+                e.study_more(new as i32, review as i32)?;
+                e.next(&opts)
+            })
+        }
         (Method::Post, "/bury") | (Method::Post, "/suspend") => {
             let cid = body.get("card_id").and_then(Value::as_i64).ok_or_else(|| ApiError::bad("missing card_id"))?;
             let bury = path == "/bury";

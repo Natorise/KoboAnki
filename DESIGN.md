@@ -108,6 +108,10 @@ HTML resource directory). `answer` includes the front side as Anki does; the bou
 ### `POST /answer` `{"card_id":..., "rating":1-4, "ms_taken":12345}` → same body as `GET /next`
 (the next card). `img_max_px` may also be given as a query param.
 ### `POST /undo` → same body as `GET /next` (the undone card comes back first).
+### `POST /study-more` `{"new":10}` or `{"review":10}` → same body as `GET /next`.
+"Study more": raises today's new/review limit for the current deck through Anki's custom study
+(`CustomStudyRequest`), so the queue continues where it left off. No filtered deck is created; the
+operation is undoable.
 ### `POST /bury` `{"card_id":...}` / `POST /suspend` `{"card_id":...}` → same body as `GET /next`.
 ### `POST /shutdown` → `{"ok":true}` only after the collection is closed (any sync aborted); the process exits ~1 s later.
 ### `POST /adopt` `{"parent_pid": N}` → `{"ok":true}`: a reused server watches the new KOReader pid.

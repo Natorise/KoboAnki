@@ -20,6 +20,8 @@ use anki_proto::stats::graphs_response::review_counts_and_times::Reviews;
 use anki_proto::stats::graphs_response::true_retention_stats::TrueRetention;
 use anki_proto::stats::GraphsRequest;
 use anki_proto::scheduler::bury_or_suspend_cards_request::Mode as BuryOrSuspendMode;
+use anki_proto::scheduler::custom_study_request::Value as CustomStudyValue;
+use anki_proto::scheduler::CustomStudyRequest;
 use kanki_html::PrepareOptions;
 use serde_json::json;
 use serde_json::Value;
@@ -84,6 +86,24 @@ impl Engine {
 
     pub fn select_deck(&mut self, id: i64) -> Result<()> {
         self.col.set_current_deck(DeckId(id))?;
+        self.shown = None;
+        Ok(())
+    }
+
+    /// "Study more": raise today's new/review limit for the current deck, with Anki's own
+    /// custom study. This adjusts the deck's studied counters for today, so the same queue
+    /// keeps going; no filtered deck is involved (that is what Review Ahead / cram uses).
+    pub fn study_more(&mut self, new_delta: i32, review_delta: i32) -> Result<()> {
+        let value = match (new_delta, review_delta) {
+            (n, _) if n > 0 => CustomStudyValue::NewLimitDelta(n),
+            (_, r) if r > 0 => CustomStudyValue::ReviewLimitDelta(r),
+            _ => return Ok(()),
+        };
+        let deck_id = self.col.get_current_deck()?.id.0;
+        self.col.custom_study(CustomStudyRequest {
+            deck_id,
+            value: Some(value),
+        })?;
         self.shown = None;
         Ok(())
     }

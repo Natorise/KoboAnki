@@ -673,7 +673,7 @@ function Reviewer:_ratingBar()
 end
 
 function Reviewer:_doneBar()
-    local w = self:_buttonWidth(2)
+    local w = self:_buttonWidth(3)
     return self:_bottomBar({
         BigButton:new{
             width = w, height = self.bottom_h,
@@ -682,10 +682,46 @@ function Reviewer:_doneBar()
         },
         BigButton:new{
             width = w, height = self.bottom_h,
+            label = _("Study more"),
+            callback = function() self:_studyMoreDialog() end,
+        },
+        BigButton:new{
+            width = w, height = self.bottom_h,
             label = _("Sync now"),
             callback = function() Sync:start("normal") end,
         },
     })
+end
+
+--- Anki's "Study more": raise today's new/review limit, then continue the same deck.
+function Reviewer:_studyMoreDialog()
+    local dialog
+    local function bump(new_cards, review_cards)
+        UIManager:close(dialog)
+        local res, err = Client:studyMore(new_cards, review_cards, self.img_max_px)
+        if not res then
+            UI.showError(err)
+            return
+        end
+        self:applyNext(res)
+    end
+    dialog = ButtonDialog:new{
+        title = _("Study more today"),
+        buttons = {
+            {
+                { text = _("+10 new"), callback = function() bump(10, 0) end },
+                { text = _("+20 new"), callback = function() bump(20, 0) end },
+            },
+            {
+                { text = _("+10 reviews"), callback = function() bump(0, 10) end },
+                { text = _("+20 reviews"), callback = function() bump(0, 20) end },
+            },
+            {
+                { text = _("Cancel"), callback = function() UIManager:close(dialog) end },
+            },
+        },
+    }
+    UIManager:show(dialog)
 end
 
 function Reviewer:_setCardHtml(side_html)

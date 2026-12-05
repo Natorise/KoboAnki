@@ -226,6 +226,14 @@ function Client:answer(card_id, rating, ms_taken, img_max_px)
         { card_id = card_id, rating = rating, ms_taken = ms_taken })
 end
 function Client:undo(img_max_px) return self:post(withImgMax("/undo", img_max_px)) end
+--- Raise today's limits for the current deck ("Study more"). Pass one of the two amounts.
+--- Returns the next card state, like answer().
+function Client:studyMore(new_cards, review_cards, img_max_px)
+    local body = {}
+    if (new_cards or 0) > 0 then body.new = new_cards end
+    if (review_cards or 0) > 0 then body.review = review_cards end
+    return self:post(withImgMax("/study-more", img_max_px), body)
+end
 function Client:bury(card_id, img_max_px)
     return self:post(withImgMax("/bury", img_max_px), { card_id = card_id })
 end

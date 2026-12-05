@@ -17,6 +17,8 @@ All behaviour (open deck, sync, close) is delegated to `app` (kanki/app.lua).
 ]]
 
 local Button = require("ui/widget/button")
+local ButtonDialog = require("ui/widget/buttondialog")
+local Client = require("kanki/client")
 local Device = require("device")
 local Font = require("ui/font")
 local Geom = require("ui/geometry")
@@ -28,6 +30,7 @@ local Menu = require("ui/widget/menu")
 local Size = require("ui/size")
 local TextWidget = require("ui/widget/textwidget")
 local TitleBar = require("ui/widget/titlebar")
+local UI = require("kanki/uihelpers")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
@@ -269,13 +272,48 @@ function DeckList:setDecks(body, keep_page)
     self:_rebuild(keep_page)
 end
 
--- Long-press: collapse/expand a parent deck.
+-- Long-press: parent decks collapse/expand (as before); a leaf deck opens Anki's deck menu.
 function DeckList:onMenuHold(item)
     local deck = item and item.deck
-    if deck and deck.has_children then
+    if not deck then return true end
+    if deck.has_children then
         self.collapsed_override[deck.id] = not self:_isCollapsed(deck)
         self:_rebuild(true)
+        return true
     end
+    local dialog
+    local function open_now()
+        UIManager:close(dialog)
+        self.app:openDeck(deck)
+    end
+    local function bump(new_cards, review_cards)
+        UIManager:close(dialog)
+        local res, err = Client:selectDeck(deck.id)
+        if res then
+            res, err = Client:studyMore(new_cards, review_cards)
+        end
+        if not res then
+            UI.showError(err)
+            return
+        end
+        self.app:openDeck(deck)
+    end
+    dialog = ButtonDialog:new{
+        title = deck.short_name or deck.name,
+        buttons = {
+            { { text = _("Study"), callback = open_now } },
+            {
+                { text = _("+10 new"), callback = function() bump(10, 0) end },
+                { text = _("+20 new"), callback = function() bump(20, 0) end },
+            },
+            {
+                { text = _("+10 reviews"), callback = function() bump(0, 10) end },
+                { text = _("+20 reviews"), callback = function() bump(0, 20) end },
+            },
+            { { text = _("Cancel"), callback = function() UIManager:close(dialog) end } },
+        },
+    }
+    UIManager:show(dialog)
     return true
 end
 
