@@ -709,7 +709,14 @@ function Reviewer:_setCardHtml(side_html)
     local content
     if ok then
         -- Taps on the card are ours (show answer), and page keys show/rate instead of scrolling.
-        widget:setTapScrollEnabled(false)
+        -- setTapScrollEnabled() only exists in KOReader >= v2026.xx; on older ones, make the
+        -- widget's own tap handler decline the tap so it propagates to the reviewer (swipes keep
+        -- scrolling the card, exactly like setTapScrollEnabled(false) does upstream).
+        if widget.setTapScrollEnabled then
+            widget:setTapScrollEnabled(false)
+        else
+            widget.onTapScrollText = function() return false end
+        end
         widget.key_events = {}
         content = HorizontalGroup:new{
             align = "top",

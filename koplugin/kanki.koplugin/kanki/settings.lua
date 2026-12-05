@@ -9,6 +9,14 @@ Never store the AnkiWeb password here (or anywhere): the server keeps only the h
 
 local DataStorage = require("datastorage")
 local LuaSettings = require("luasettings")
+local lfs = require("libs/libkoreader-lfs")
+
+-- Kobo: KOReader lives on the visible partition at /mnt/onboard and .adds/ holds the additions.
+-- Kindle: the same role is played by /mnt/us (no .adds there), so keep our data next to KOReader.
+local DEFAULT_DATA_DIR = "/mnt/onboard/.adds/kanki"
+if lfs.attributes("/mnt/onboard", "mode") ~= "directory" then
+    DEFAULT_DATA_DIR = "/mnt/us/kanki-data"
+end
 
 local Settings = {
     DEFAULTS = {
@@ -47,8 +55,8 @@ local Settings = {
         -- warmth (KOReader's own frontlight logic). The top bar's ☼ button opens the light dialog.
         edge_swipe_light = true,
         -- Server data dir (collection, media, auth.json, kanki.log). Absolute on purpose:
-        -- DataStorage:getDataDir() is "." on Kobo.
-        data_dir = "/mnt/onboard/.adds/kanki",
+        -- DataStorage:getDataDir() is "." on Kobo. Picked per device family above.
+        data_dir = DEFAULT_DATA_DIR,
         -- Last AnkiWeb username typed in the login dialog (convenience only; not a secret).
         last_username = nil,
     },
