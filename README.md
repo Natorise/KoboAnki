@@ -1,10 +1,12 @@
-# KoboAnki
+# eAnki
 
-**Anki on your Kobo e-reader.** Review your AnkiWeb flashcards in KOReader and sync straight to AnkiWeb
+**Anki for e-readers.** Review your AnkiWeb flashcards in KOReader and sync straight to AnkiWeb
 over Wi-Fi: no computer, no phone, no add-ons needed once it's installed.
 
-It runs Anki's own engine on the Kobo, so scheduling (SM-2 and FSRS), sync and statistics behave exactly
+It runs Anki's own engine on the device, so scheduling (SM-2 and FSRS), sync and statistics behave exactly
 as on desktop Anki and AnkiDroid.
+
+*A fork of [aangelo861/KoboAnki](https://github.com/aangelo861/KoboAnki) that adds Kindle support.*
 
 * Your decks with their new / learning / due counts; tap a deck to study.
 * Big **Again / Hard / Good / Easy** buttons, or the page-turn buttons (forward = Good, back = Again).
@@ -15,12 +17,13 @@ as on desktop Anki and AnkiDroid.
 
 ## What you need
 
-* **A Kobo with [KOReader](https://koreader.rocks/) installed.** Follow KOReader's guide:
-  [Installation on Kobo devices](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices).
-  KoboAnki is tested on a **Kobo Libra Colour** (firmware 4.46, KOReader v2026.07). Other Kobos with KOReader
-  should work too (it's built for 32-bit ARM, like every Kobo), but haven't been tried yet.
-* **An [AnkiWeb](https://ankiweb.net) account** (free) with your cards synced to it, and Wi-Fi on the Kobo.
-* Optional: **[NickelMenu](https://pgaskin.net/NickelMenu/)**, to start Anki straight from the Kobo's home
+* **A Kobo or a jailbroken Kindle with [KOReader](https://koreader.rocks/) installed.** Follow KOReader's guide:
+  [Installation on Kobo devices](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices) or
+  [Installation on Kindle devices](https://github.com/koreader/koreader/wiki/Installation-on-Kindle-devices).
+  Tested on a **Kobo Libra Colour** (firmware 4.46, KOReader v2026.07) and a **Kindle Paperwhite 2**
+  (5.12.2.2, KOReader v2025.10, see [KINDLE.md](KINDLE.md)). Other 32-bit ARM Kobos with KOReader should work too.
+* **An [AnkiWeb](https://ankiweb.net) account** (free) with your cards synced to it, and Wi-Fi on the device.
+* Optional, Kobo only: **[NickelMenu](https://pgaskin.net/NickelMenu/)**, to start Anki straight from the Kobo's home
   screen menu.
 
 ## Install (about 5 minutes)
@@ -34,6 +37,10 @@ as on desktop Anki and AnkiDroid.
    *View → Hidden items*. (Updating? Replace the old `kanki.koplugin` folder; your cards are kept elsewhere.)
 4. *Optional, with NickelMenu:* copy `NickelMenu/kanki` into `KOBOeReader/.adds/nm/`.
 5. **Eject** the Kobo.
+
+**Kindle:** unzip the Kindle archive and copy `kanki.koplugin` into `koreader/plugins/` on the Kindle drive
+(`/mnt/us/koreader/plugins/`), then open KOReader and use ☰ → **Anki → Log in** as above. There is no
+NickelMenu on Kindle; [KINDLE.md](KINDLE.md) has the build recipe and the device notes.
 
 **On a Mac you can do steps 3–5 with one command** instead (Terminal, with the Kobo connected):
 
@@ -74,7 +81,8 @@ the NickelMenu entry, removes the hidden `._*` files macOS leaves on the Kobo, a
 * **Leaving Anki restarts the Kobo** on MediaTek models (Libra Colour, Clara Colour/BW): going back to the
   Kobo's own software from KOReader can crash these devices and remove NickelMenu, so a clean restart is used
   instead. You can turn this off in Anki → Settings.
-* Your collection and media live in `KOBOeReader/.adds/kanki/` (plus `auth.json` with the sync key and
+* Your collection and media live in `KOBOeReader/.adds/kanki/` on Kobo and `/mnt/us/kanki-data/` on Kindle
+  (plus `auth.json` with the sync key and
   `kanki.log`). Updating or removing the plugin doesn't touch them.
 * **Uninstall:** delete `.adds/koreader/plugins/kanki.koplugin`, `.adds/nm/kanki` and, to remove your cards from
   the Kobo too, `.adds/kanki`.
@@ -83,7 +91,7 @@ the NickelMenu entry, removes the hidden `._*` files macOS leaves on the Kobo, a
 ## How it works
 
 * **`kanki/` (Rust):** Anki's own core (`rslib` from Anki 26.09.3) compiled into one static ARM binary that runs
-  on the Kobo and serves a small JSON API on 127.0.0.1 to the UI: AnkiWeb login and sync, scheduling, undo,
+  on the device and serves a small JSON API on 127.0.0.1 to the UI: AnkiWeb login and sync, scheduling, undo,
   bury/suspend/flags, card rendering, statistics.
 * **`kanki_html/` (Rust):** makes Anki's card HTML suit KOReader's HTML engine: removes scripts and audio tags,
   flattens image-occlusion masks onto their pictures, sizes images for the screen.
@@ -109,10 +117,10 @@ Tests run locally against Anki's own sync server, never AnkiWeb: `devtools/e2e.s
 
 ## Licence
 
-The code in this repository is under the MIT licence (`LICENSE`). The Kobo binary in the releases also
+The code in this repository is under the MIT licence (`LICENSE`). The ARM binary in the releases also
 contains Anki's core (© Ankitects Pty Ltd and contributors), which is licensed under the
 **GNU AGPL v3** (`LICENSE-AGPL-3.0.txt`); the binary as a whole is therefore distributed under the AGPL v3.
 Its complete source is this repository plus Anki 26.09.3 with `patches/anki-26.09.3-kanki.patch`
 (`scripts/fetch-anki.sh` puts them together).
 
-KoboAnki is not affiliated with Ankitects, Kobo or the KOReader project.
+eAnki is not affiliated with Ankitects, Kobo or the KOReader project.

@@ -1,6 +1,6 @@
 # Kindle port
 
-KoboAnki runs on a jailbroken Kindle with KOReader. The upstream release targets Kobo (hard-float
+eAnki (this fork of KoboAnki) runs on a jailbroken Kindle with KOReader. The upstream release targets Kobo (hard-float
 ARM, Nickel paths); this is the minimal set of changes to build and run it on Kindle hardware, and
 what is known to work there.
 

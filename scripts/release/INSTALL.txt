@@ -1,5 +1,5 @@
-KoboAnki - Anki for your Kobo (KOReader plugin)
-===============================================
+eAnki (Kobo build) - Anki for e-readers (KOReader plugin)
+=========================================================
 
 You need: a Kobo with KOReader installed, an AnkiWeb account, Wi-Fi.
 Full guide: https://github.com/aangelo861/KoboAnki#install-about-5-minutes

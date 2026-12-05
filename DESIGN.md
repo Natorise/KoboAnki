@@ -1,4 +1,4 @@
-# kobo-anki (kanki): Anki on a Kobo, synced with AnkiWeb
+# eAnki: Anki for e-readers, synced with AnkiWeb
 
 Target device: Kobo Libra Colour (N428, codename "monza", MTK, 32-bit ARMv7 userland, colour Kaleido 3,
 1264x1680 @ 300 dpi, two physical page-turn buttons), stock firmware 4.46, KOReader v2026.07.1 installed at
