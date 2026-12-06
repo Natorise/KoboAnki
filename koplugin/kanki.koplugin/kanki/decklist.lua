@@ -16,7 +16,10 @@ Decks with nothing due are greyed.
 All behaviour (open deck, sync, close) is delegated to `app` (kanki/app.lua).
 ]]
 
+local Blitbuffer = require("ffi/blitbuffer")
 local Button = require("ui/widget/button")
+local CenterContainer = require("ui/widget/container/centercontainer")
+local FrameContainer = require("ui/widget/container/framecontainer")
 local ButtonDialog = require("ui/widget/buttondialog")
 local Client = require("kanki/client")
 local Device = require("device")
@@ -179,7 +182,10 @@ local DeckList = Menu:extend{
 
 function DeckList:init()
     self.width = Screen:getWidth()
-    self.height = Screen:getHeight()
+    self.screen_h = Screen:getHeight()
+    -- Bottom strip for the AnkiDroid-style "Studied … today" line, outside the scrolling list.
+    self.studied_h = Screen:scaleBySize(34)
+    self.height = self.screen_h - self.studied_h
     self.collapsed_override = {}
     self.decks = nil
     self.header = DeckHeader:new{
@@ -192,12 +198,40 @@ function DeckList:init()
     self.custom_title_bar = self.header
     self.item_table = self:_placeholderItems(_("Starting Anki…"))
     Menu.init(self)
+    -- Repaints must cover the strip below the list.
+    self.dimen.h = self.screen_h
+    self.studied_text_widget = TextWidget:new{
+        text = "",
+        face = Font:getFace("x_smallinfofont", 15),
+        max_width = self.width - 2 * Size.padding.large,
+    }
+    self.studied_frame = FrameContainer:new{
+        width = self.width,
+        height = self.studied_h,
+        background = Blitbuffer.COLOR_WHITE,
+        bordersize = 0,
+        padding = 0,
+        margin = 0,
+        CenterContainer:new{
+            dimen = Geom:new{ w = self.width, h = self.studied_h },
+            self.studied_text_widget,
+        },
+    }
     -- Menu binds the Back key to "Close". But "Close" is also *broadcast* by KOReader at power off,
     -- reboot and USB mass storage, where we must just get out of the way (not run the
     -- exit-to-Kobo logic). So the user's Back key gets its own event name.
     if self.key_events.Close then
         self.key_events.KankiUserClose = self.key_events.Close
         self.key_events.Close = nil
+    end
+end
+
+--- Menu prints "Page 1 of 1" even for a single page; the deck list is short and has its own bottom
+--- strip, so blank that line unless there really is more than one page.
+function DeckList:updatePageInfo(select_number)
+    Menu.updatePageInfo(self, select_number)
+    if self.page_info_text and (self.page_num or 1) == 1 then
+        self.page_info_text:setText("")
     end
 end
 
@@ -209,11 +243,22 @@ function DeckList:setDue(text)
     self.header:setDue(text)
 end
 
---- Footer line with today's study total ("Studied 132 cards in 30 min today"), or nil.
+--- Bottom strip: "Studied 132 cards in 30 min today" (AnkiDroid-style), or nil to clear it.
 function DeckList:setStudied(text)
     if self.studied_text == text then return end
     self.studied_text = text
-    self:_rebuild(true)
+    if self.studied_text_widget then
+        self.studied_text_widget:setText(text or "")
+    end
+    UIManager:setDirty(self, "ui")
+end
+
+--- Above the list, below the header: paint the strip after the menu itself.
+function DeckList:paintTo(bb, x, y)
+    WidgetContainer.paintTo(self, bb, x, y)
+    if self.studied_frame then
+        self.studied_frame:paintTo(bb, x, y + self.height)
+    end
 end
 
 function DeckList:_placeholderItems(text, callback)
@@ -284,9 +329,6 @@ function DeckList:_rebuild(keep_page)
     end
     if #items == 0 then
         items = self:_placeholderItems(_("No decks."))
-    end
-    if self.studied_text then
-        table.insert(items, { text = self.studied_text, dim = true, select_enabled = false })
     end
     self:switchItemTable(nil, items, keep_page and -1 or nil)
 end
