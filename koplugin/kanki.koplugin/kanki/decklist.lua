@@ -56,6 +56,7 @@ function DeckHeader:init()
         fullscreen = true,
         align = "center",
         title = _("Anki"),
+        subtitle = "",
         left_icon = "appbar.menu",
         left_icon_tap_callback = function()
             if self.on_menu then self.on_menu() end
@@ -154,6 +155,17 @@ function DeckHeader:setStatus(text)
     UIManager:setDirty(self.show_parent, "ui", self.dimen)
 end
 
+--- Subtitle under the title, e.g. "67 cards due" (AnkiDroid-style).
+function DeckHeader:setDue(text)
+    text = text or ""
+    if self._due == text then return end
+    self._due = text
+    self.title_bar:setSubTitle(text)
+    if self.show_parent then
+        UIManager:setDirty(self.show_parent, "ui", self.dimen)
+    end
+end
+
 ---------------------------------------------------------------------------------------------------
 
 local DeckList = Menu:extend{
@@ -191,6 +203,17 @@ end
 
 function DeckList:setStatus(text)
     self.header:setStatus(text)
+end
+
+function DeckList:setDue(text)
+    self.header:setDue(text)
+end
+
+--- Footer line with today's study total ("Studied 132 cards in 30 min today"), or nil.
+function DeckList:setStudied(text)
+    if self.studied_text == text then return end
+    self.studied_text = text
+    self:_rebuild(true)
 end
 
 function DeckList:_placeholderItems(text, callback)
@@ -261,6 +284,9 @@ function DeckList:_rebuild(keep_page)
     end
     if #items == 0 then
         items = self:_placeholderItems(_("No decks."))
+    end
+    if self.studied_text then
+        table.insert(items, { text = self.studied_text, dim = true, select_enabled = false })
     end
     self:switchItemTable(nil, items, keep_page and -1 or nil)
 end

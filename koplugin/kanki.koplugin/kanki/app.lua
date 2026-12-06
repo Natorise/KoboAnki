@@ -80,9 +80,6 @@ local function statusLine(st)
     elseif type(st.sync) == "table" then
         table.insert(parts, Sync.describe(st.sync))
     end
-    if st.username and st.username ~= "" then
-        table.insert(parts, st.username)
-    end
     return table.concat(parts, " · ")
 end
 
@@ -170,6 +167,7 @@ function App:loadDecks(keep_page)
         return
     end
     self.decklist:setDecks(res, keep_page)
+    self:_updateDeckSummary(res)
 end
 
 function App:_onSync(event, st)
@@ -204,6 +202,41 @@ function App:_onSync(event, st)
     elseif event == "cancelled" then
         decklist:setStatus(_("Full download postponed. Tap Sync to decide again."))
     end
+end
+
+--- Header "N cards due" and the AnkiDroid-style "Studied … today" footer line.
+function App:_updateDeckSummary(decks_body)
+    local decklist = self.decklist
+    if not decklist then return end
+    local due = 0
+    for _, deck in ipairs((decks_body or {}).decks or {}) do
+        if (tonumber(deck.depth) or 0) == 0 then
+            due = due + (tonumber(deck.new) or 0) + (tonumber(deck.learning) or 0)
+                + (tonumber(deck.review) or 0)
+        end
+    end
+    decklist:setDue(due > 0 and T(_("%1 cards due"), due) or _("No cards due"))
+    self:_scheduleStudiedLine()
+end
+
+--- "Studied 132 cards in 30 min today" from /stats; at most once a minute (the call takes a moment).
+function App:_scheduleStudiedLine()
+    local now = os.time()
+    if self._studied_at and now - self._studied_at < 60 then return end
+    self._studied_at = now
+    UIManager:scheduleIn(0.5, function()
+        if not self.decklist then return end
+        local res = Client:stats({ quiet = true, timeout = 15 })
+        if not res or type(res.today) ~= "table" then return end
+        local n = tonumber(res.today.answered) or 0
+        local s = tonumber(res.today.seconds) or 0
+        local text
+        if n > 0 then
+            local mins = math.floor(s / 60 + 0.5)
+            text = T(_("Studied %1 cards in %2 min today"), n, mins)
+        end
+        if self.decklist then self.decklist:setStudied(text) end
+    end)
 end
 
 function App:openDeck(deck)
