@@ -518,6 +518,19 @@ function App:settingsMenuItems()
             callback = function() Settings:toggle("auto_sync") end,
         },
         {
+            text = _("Keep the Anki server running with KOReader"),
+            help_text = _("Start the Anki server when KOReader starts instead of when the deck list is first opened, so the dictionary's Add to Anki button can save words straight into the collection while you read. Costs a few MB of memory and one wake-up every 30 seconds; the server is stopped when KOReader exits."),
+            checked_func = function() return Settings:get("server_on_start") end,
+            callback = function()
+                Settings:toggle("server_on_start")
+                if Settings:get("server_on_start") then
+                    Server:ensure(function(ok, err)
+                        if not ok then logger.warn("kanki: server start failed:", err and err.message) end
+                    end)
+                end
+            end,
+        },
+        {
             text = _("Edge swipes change the light"),
             help_text = _("While reviewing, swipe up or down along the left edge of the screen to change brightness, along the right edge to change warmth. The ☼ button in the top bar opens the full light settings."),
             checked_func = function() return Settings:get("edge_swipe_light") end,

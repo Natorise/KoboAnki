@@ -328,6 +328,134 @@ impl Engine {
             "generated_at": TimestampSecs::now().0,
         }))
     }
+
+    // ------------------------------------------------------------------ AnkiConnect (mining)
+
+    /// Deck names ("Parent::Child"), as the mining plugin's deck list expects them.
+    pub fn deck_names(&self) -> Result<Value, String> {
+        let tr = self.col.tr().clone();
+        let names: Vec<String> = self
+            .col
+            .get_all_deck_names(false)
+            .map_err(|e| e.message(&tr))?
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect();
+        Ok(json!(names))
+    }
+
+    /// Note type names, so the mining plugin's model field can be filled in without guessing.
+    pub fn model_names(&mut self) -> Result<Value, String> {
+        let tr = self.col.tr().clone();
+        let mut names: Vec<String> = self
+            .col
+            .get_all_notetypes()
+            .map_err(|e| e.message(&tr))?
+            .into_iter()
+            .map(|nt| nt.name.clone())
+            .collect();
+        names.sort();
+        Ok(json!(names))
+    }
+
+    /// Field names of one note type.
+    pub fn model_field_names(&mut self, model: &str) -> Result<Value, String> {
+        let tr = self.col.tr().clone();
+        let notetype = self
+            .col
+            .get_notetype_by_name(model)
+            .map_err(|e| e.message(&tr))?
+            .ok_or_else(|| format!("model was not found: {model}"))?;
+        let names: Vec<String> = notetype.fields.iter().map(|f| f.name.clone()).collect();
+        Ok(json!(names))
+    }
+
+    /// AnkiConnect's addNote, as the KOReader mining plugin sends it. Returns the new note id.
+    pub fn add_note_from_api(&mut self, note_json: &Value) -> Result<Value, String> {
+        let tr = self.col.tr().clone();
+        let deck_name = note_json.get("deckName").and_then(Value::as_str).unwrap_or("");
+        let model_name = note_json.get("modelName").and_then(Value::as_str).unwrap_or("");
+
+        let deck_id = self
+            .col
+            .get_all_deck_names(false)
+            .map_err(|e| e.message(&tr))?
+            .into_iter()
+            .find(|(_, name)| name == deck_name)
+            .map(|(id, _)| id)
+            .ok_or_else(|| format!("deck was not found: {deck_name}"))?;
+        let notetype = self
+            .col
+            .get_notetype_by_name(model_name)
+            .map_err(|e| e.message(&tr))?
+            .ok_or_else(|| format!("model was not found: {model_name}"))?;
+
+        let mut note = Note::new(&notetype);
+        if let Some(fields) = note_json.get("fields").and_then(Value::as_object) {
+            for (name, value) in fields {
+                // AnkiConnect matches field names case-insensitively and ignores unknown ones.
+                if let Some(idx) = notetype
+                    .fields
+                    .iter()
+                    .position(|f| f.name.eq_ignore_ascii_case(name))
+                {
+                    let _ = note.set_field(idx, value.as_str().unwrap_or_default());
+                }
+            }
+        }
+        if let Some(tags) = note_json.get("tags").and_then(Value::as_array) {
+            note.tags = tags
+                .iter()
+                .filter_map(|t| t.as_str().map(str::to_owned))
+                .collect();
+        }
+        if note
+            .fields()
+            .first()
+            .map(|f| strip_html(f).trim().is_empty())
+            .unwrap_or(true)
+        {
+            return Err("cannot create note: the first field is empty".into());
+        }
+
+        let options = note_json.get("options");
+        let allow_duplicate = options
+            .and_then(|o| o.get("allowDuplicate"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        // AnkiConnect warns about duplicates inside the note's own deck by default.
+        let scope = options
+            .and_then(|o| o.get("duplicateScope"))
+            .and_then(Value::as_str)
+            .unwrap_or("deck");
+        if !allow_duplicate {
+            let text = strip_html(&note.fields()[0]);
+            let mut query = format!("\"{}\"", escape_search(text.trim()));
+            if scope != "collection" {
+                query = format!("deck:\"{}\" {query}", escape_search(deck_name));
+            }
+            let dupes = self
+                .col
+                .search_notes(&query, SortMode::NoOrder)
+                .map_err(|e| e.message(&tr))?;
+            if !dupes.is_empty() {
+                return Err("cannot create note because it is a duplicate".into());
+            }
+        }
+
+        self.col
+            .add_note(&mut note, deck_id)
+            .map_err(|e| e.message(&tr))?;
+        Ok(json!(note.id.0))
+    }
+
+    /// AnkiConnect's deleteNotes, used by the mining plugin's "delete last note".
+    pub fn delete_notes(&mut self, ids: &[i64]) -> Result<Value, String> {
+        let tr = self.col.tr().clone();
+        let nids: Vec<NoteId> = ids.iter().copied().map(NoteId).collect();
+        self.col.remove_notes(&nids).map_err(|e| e.message(&tr))?;
+        Ok(Value::Null)
+    }
 }
 
 fn flatten(node: &DeckTreeNode, path: &mut Vec<String>, out: &mut Vec<Value>) {
@@ -348,4 +476,24 @@ fn flatten(node: &DeckTreeNode, path: &mut Vec<String>, out: &mut Vec<Value>) {
         flatten(child, path, out);
         path.pop();
     }
+}
+
+/// Text of an HTML field with tags removed, for duplicate checks and the empty check.
+fn strip_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for ch in text.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out.replace("&nbsp;", " ")
+}
+
+/// Escape a string for use inside Anki's quoted search syntax.
+fn escape_search(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('"', "\\\"")
 }

@@ -51,6 +51,10 @@ local Settings = {
         -- Turn Wi-Fi off again after a sync, if it was off before the sync started (saves battery).
         wifi_off_after_sync = true,
 
+        -- Start `kanki serve` as soon as KOReader starts, not only when the deck list opens, so the
+        -- dictionary's Anki mining plugin can add notes while reading. Stopped when KOReader exits.
+        server_on_start = true,
+
         -- In the reviewer, vertical swipes along the left edge change brightness, along the right edge
         -- warmth (KOReader's own frontlight logic). The top bar's ☼ button opens the light dialog.
         edge_swipe_light = true,

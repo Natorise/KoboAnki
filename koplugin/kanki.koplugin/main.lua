@@ -26,6 +26,7 @@ local _ = require("gettext")
 
 -- Load our modules now, while PluginLoader has this plugin's dir at the front of package.path.
 local App = require("kanki/app")
+local Settings = require("kanki/settings")
 local SleepScreen = require("kanki/sleepscreen")
 local Server = require("kanki/server")
 
@@ -90,6 +91,7 @@ SleepScreen:install()
 -- Process-wide: KANKI_AUTOSTART is only acted upon once per KOReader process (the plugin is
 -- re-instantiated every time KOReader switches between file manager and reader).
 local autostart_checked = false
+local server_autostart_checked = false
 
 local Kanki = WidgetContainer:extend{
     name = "kanki",
@@ -102,6 +104,21 @@ function Kanki:init()
     SleepScreen.scheduleNickelSnapshot()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
+
+    -- Keep the server up for the whole session (the dictionary's mining plugin talks to it over
+    -- loopback), not only while the deck list is open. Delayed so it never slows KOReader's start.
+    if not server_autostart_checked then
+        server_autostart_checked = true
+        if Settings:get("server_on_start") then
+            UIManager:scheduleIn(5, function()
+                Server:ensure(function(ok, err)
+                    if not ok then
+                        logger.warn("kanki: server autostart failed:", err and err.message)
+                    end
+                end)
+            end)
+        end
+    end
 
     if not autostart_checked then
         autostart_checked = true

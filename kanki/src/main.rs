@@ -455,6 +455,8 @@ fn route(app: &Arc<App>, method: &Method, path: &str, query: &str, body: &Value)
             *app.parent_pid.lock().unwrap() = Some(pid as u32);
             Ok((200, json!({"ok": true})))
         }
+        // AnkiConnect, so KOReader's mining plugin can add notes straight into the collection.
+        (Method::Post, "/") | (Method::Post, "/ankiconnect") => ankiconnect(app, body),
         _ => Err(ApiError(404, "bad_request", format!("no route {method} {path}"))),
     }
 }
@@ -469,6 +471,68 @@ fn with_engine(app: &App, f: impl FnOnce(&mut Engine) -> anki::error::Result<Val
             Err(ApiError(401, "need_login", "Log in to AnkiWeb to download your cards".into()))
         }
         None => Err(ApiError(404, "no_collection", "No collection yet: sync to download it from AnkiWeb".into())),
+    }
+}
+
+/// Minimal AnkiConnect server: the actions the KOReader mining plugin uses, nothing else.
+/// Always answers 200 with AnkiConnect's {"result", "error"} envelope, because that is what the
+/// plugin parses; anything else shows up there as "Invalid return code".
+fn ankiconnect(app: &Arc<App>, body: &Value) -> ApiResult {
+    let action = body.get("action").and_then(Value::as_str).unwrap_or("");
+    let params = body.get("params").cloned().unwrap_or_else(|| json!({}));
+    let ok = |v: Value| Ok((200, json!({"result": v, "error": null})));
+    let fail = |msg: String| Ok((200, json!({"result": null, "error": msg})));
+    let engine = |f: &dyn Fn(&mut Engine) -> Result<Value, String>| match with_engine_str(app, f) {
+        Ok(v) => ok(v),
+        Err(msg) => fail(msg),
+    };
+
+    match action {
+        "requestPermission" => ok(json!({"permission": "granted", "requireApikey": false})),
+        "version" => ok(json!(6)),
+        "deckNames" => engine(&|e| e.deck_names()),
+        "modelNames" => engine(&|e| e.model_names()),
+        "modelFieldNames" => {
+            let model = params
+                .get("modelName")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
+            engine(&move |e| e.model_field_names(&model))
+        }
+        "addNote" => {
+            let note = params.get("note").cloned().unwrap_or(Value::Null);
+            engine(&move |e| e.add_note_from_api(&note))
+        }
+        "deleteNotes" => {
+            let ids: Vec<i64> = params
+                .get("notes")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_i64).collect())
+                .unwrap_or_default();
+            engine(&move |e| e.delete_notes(&ids))
+        }
+        other => fail(format!(
+            "eAnki supports requestPermission, deckNames, modelNames, modelFieldNames, addNote and deleteNotes; got '{other}'"
+        )),
+    }
+}
+
+/// Like with_engine, for the mining API, whose errors are plain strings the plugin shows verbatim.
+fn with_engine_str(
+    app: &Arc<App>,
+    f: &dyn Fn(&mut Engine) -> Result<Value, String>,
+) -> Result<Value, String> {
+    let mut guard = app.engine.lock().unwrap();
+    match guard.as_mut() {
+        Some(engine) => f(engine),
+        None if app.collection_sync_running() => {
+            Err("the Anki collection is busy syncing, try again in a moment".into())
+        }
+        None if app.auth.lock().unwrap().is_none() => {
+            Err("no collection yet: log in to AnkiWeb and sync first".into())
+        }
+        None => Err("no collection yet: sync to download it from AnkiWeb first".into()),
     }
 }
 
