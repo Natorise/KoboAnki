@@ -219,7 +219,8 @@ function App:_updateDeckSummary(decks_body)
     self:_scheduleStudiedLine()
 end
 
---- "Studied 132 cards in 30 min today" from /stats; at most once a minute (the call takes a moment).
+--- "Studied 132 cards in 30.4 minutes today (13.81s/card)" from /stats, in the deck list's own
+--- footer. At most once a minute: the call is cheap-ish but not free on a Kobo.
 function App:_scheduleStudiedLine()
     local now = os.time()
     if self._studied_at and now - self._studied_at < 60 then return end
@@ -227,13 +228,24 @@ function App:_scheduleStudiedLine()
     UIManager:scheduleIn(0.5, function()
         if not self.decklist then return end
         local res = Client:stats({ quiet = true, timeout = 15 })
-        if not res or type(res.today) ~= "table" then return end
+        if not res or type(res.today) ~= "table" then
+            -- Usually "a sync is running": try again on the next deck list refresh, not a minute later.
+            self._studied_at = nil
+            return
+        end
         local n = tonumber(res.today.answered) or 0
-        local s = tonumber(res.today.seconds) or 0
+        local secs = tonumber(res.today.seconds) or 0
         local text
         if n > 0 then
-            local mins = math.floor(s / 60 + 0.5)
-            text = T(_("Studied %1 cards in %2 min today"), n, mins)
+            -- Anki's own string, which already ends in "(13.81s/card)"; it is wrapped over lines.
+            text = type(res.studied_text) == "string" and res.studied_text or ""
+            if text == "" then
+                text = T(_("Studied %1 cards in %2 today (%3s/card)"),
+                    n, string.format("%.1f min", secs / 60), string.format("%.2f", secs / n))
+            end
+            text = text:gsub("%s+", " ")
+        else
+            text = _("No cards studied today")
         end
         if self.decklist then self.decklist:setStudied(text) end
     end)
