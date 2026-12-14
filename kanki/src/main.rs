@@ -512,8 +512,14 @@ fn ankiconnect(app: &Arc<App>, body: &Value) -> ApiResult {
                 .unwrap_or_default();
             engine(&move |e| e.delete_notes(&ids))
         }
+        // AnkiConnect's "sync": press Sync in Anki. We answer at once (the mining plugin gives up
+        // after a second) and let the usual background sync do the work.
+        "sync" => match start_sync(app, &json!({"kind": "normal"})) {
+            Ok(_) => ok(Value::Null),
+            Err(ApiError(_, _, msg)) => fail(msg),
+        },
         other => fail(format!(
-            "eAnki supports requestPermission, deckNames, modelNames, modelFieldNames, addNote and deleteNotes; got '{other}'"
+            "eAnki supports requestPermission, deckNames, modelNames, modelFieldNames, addNote, deleteNotes and sync; got '{other}'"
         )),
     }
 }
